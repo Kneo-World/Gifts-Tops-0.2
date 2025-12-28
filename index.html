@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gifts Tops</title>
+
+<!-- Telegram -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<!-- Firebase (MODULE) -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, increment, collection, query, orderBy, limit, getDocs }
+from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDPJHuTPKjru_qFqQCh7NISoUQKAX3UBOo",
+  authDomain: "gifts-tops.firebaseapp.com",
+  projectId: "gifts-tops",
+  storageBucket: "gifts-tops.firebasestorage.app",
+  messagingSenderId: "576260032312",
+  appId: "1:576260032312:web:e485fbfe78eced15a263cd",
+  measurementId: "G-7Y3JZPSBKK"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+window.db = db;
+window.fs = { doc, getDoc, setDoc, updateDoc, increment, collection, query, orderBy, limit, getDocs };
+</script>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial;
+  background: #0b0b16;
+  color: white;
+}
+header {
+  background: #14142b;
+  padding: 15px;
+  text-align: center;
+  font-size: 20px;
+}
+.balance {
+  text-align: center;
+  margin: 10px;
+  font-size: 18px;
+}
+.tabs {
+  display: flex;
+  background: #14142b;
+}
+.tabs button {
+  flex: 1;
+  padding: 10px;
+  background: none;
+  border: none;
+  color: white;
+}
+.section {
+  display: none;
+  padding: 15px;
+}
+.section.active {
+  display: block;
+}
+.case {
+  background: #1c1c3a;
+  padding: 15px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
+.case button {
+  margin-top: 10px;
+  width: 100%;
+  padding: 10px;
+  border: none;
+  border-radius: 10px;
+  background: #6c63ff;
+  color: white;
+}
+</style>
+</head>
+
+<body>
+
+<header>🎁 Gifts Tops</header>
+<div class="balance">⭐ Баланс: <span id="stars">0</span></div>
+
+<div class="tabs">
+  <button onclick="openTab('cases')">Кейсы</button>
+  <button onclick="openTab('top')">🏆 ТОП-50</button>
+  <button onclick="openTab('ref')">👥 Рефералы</button>
+</div>
+
+<!-- КЕЙСЫ -->
+<div id="cases" class="section active">
+  <div class="case">
+    ⭐ <b>Звёздный кейс</b><br>Бесплатно 1 раз в день
+    <button onclick="openStarCase()">Открыть</button>
+  </div>
+  <div class="case">🧍 Кейс Бомж — 5 ⭐
+    <button onclick="openNFTCase(5)">Открыть</button>
+  </div>
+  <div class="case">🍀 Кейс Удача — 25 ⭐
+    <button onclick="openNFTCase(25)">Открыть</button>
+  </div>
+  <div class="case">💰 Кейс Богатый — 50 ⭐
+    <button onclick="openNFTCase(50)">Открыть</button>
+  </div>
+  <div class="case">🌍 Кейс Мир — 100 ⭐
+    <button onclick="openNFTCase(100)">Открыть</button>
+  </div>
+</div>
+
+<!-- ТОП -->
+<div id="top" class="section">
+  <div id="topList">Загрузка...</div>
+</div>
+
+<!-- РЕФЕРАЛЫ -->
+<div id="ref" class="section">
+  <p>👥 Рефералы: <span id="refs">0</span></p>
+  <p>🔗 Твоя ссылка:</p>
+  <code id="refLink"></code>
+</div>
+
+<script type="module">
+const tg = Telegram.WebApp;
+tg.expand();
+
+const userId = tg.initDataUnsafe?.user?.id?.toString();
+if (!userId) alert("Открой через Telegram!");
+
+const refParam = tg.initDataUnsafe?.start_param;
+
+function openTab(id) {
+  document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+async function initUser() {
+  const ref = fs.doc(db, "users", userId);
+  const snap = await fs.getDoc(ref);
+
+  if (!snap.exists()) {
+    await fs.setDoc(ref, {
+      stars: 0,
+      refs: 0,
+      lastFree: 0
+    });
+
+    if (refParam && refParam !== userId) {
+      const refUser = fs.doc(db, "users", refParam);
+      await fs.updateDoc(refUser, {
+        refs: fs.increment(1),
+        stars: fs.increment(3)
+      });
+    }
+  }
+
+  const data = (await fs.getDoc(ref)).data();
+  document.getElementById("stars").innerText = data.stars;
+  document.getElementById("refs").innerText = data.refs;
+
+  document.getElementById("refLink").innerText =
+    `https://t.me/ТВОЙ_БОТ?start=${userId}`;
+}
+
+async function openStarCase() {
+  const ref = fs.doc(db, "users", userId);
+  const snap = await fs.getDoc(ref);
+  const data = snap.data();
+  const now = Date.now();
+
+  if (now - data.lastFree < 86400000) {
+    alert("⏳ Уже открывал сегодня");
+    return;
+  }
+
+  const win = Math.floor(Math.random() * 5) + 1;
+  await fs.updateDoc(ref, {
+    stars: fs.increment(win),
+    lastFree: now
+  });
+
+  document.getElementById("stars").innerText = data.stars + win;
+  alert("⭐ Ты выиграл " + win);
+}
+
+async function openNFTCase(price) {
+  const ref = fs.doc(db, "users", userId);
+  const snap = await fs.getDoc(ref);
+  const data = snap.data();
+
+  if (data.stars < price) {
+    alert("❌ Не хватает звёзд");
+    return;
+  }
+
+  let roll = Math.random() * 100;
+  let rarity = "Common";
+  if (roll < 0.2) rarity = "Mythic";
+  else if (roll < 2) rarity = "Legendary";
+  else if (roll < 10) rarity = "Epic";
+  else if (roll < 30) rarity = "Rare";
+
+  await fs.updateDoc(ref, {
+    stars: fs.increment(-price)
+  });
+
+  document.getElementById("stars").innerText = data.stars - price;
+  alert("🎉 Выпал NFT: " + rarity);
+}
+
+async function loadTop() {
+  const q = fs.query(
+    fs.collection(db, "users"),
+    fs.orderBy("stars", "desc"),
+    fs.limit(50)
+  );
+
+  const snap = await fs.getDocs(q);
+  let html = "";
+  let i = 1;
+  snap.forEach(d => {
+    html += `${i}. ${d.id} — ${d.data().stars} ⭐<br>`;
+    i++;
+  });
+  document.getElementById("topList").innerHTML = html;
+}
+
+initUser();
+loadTop();
+</script>
+
+</body>
+</html>
